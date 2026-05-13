@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+{% block title %}Billing History{% endblock %}
+{% block breadcrumb %}Billing History{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div><h1 class="page-title">Billing History</h1><p class="page-subtitle">View and manage all transactions</p></div>
+  <a href="{{ url_for('billing') }}" class="btn btn-grad px-4"><i class="fas fa-cash-register me-2"></i>New Bill</a>
+</div>
+
+<!-- Search -->
+<div class="card-sm mb-4">
+  <form method="GET" class="d-flex gap-3 align-items-end">
+    <div style="flex:1;position:relative">
+      <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:0.85rem"></i>
+      <input type="text" name="search" value="{{ search }}" class="form-control-dark" style="padding-left:36px" placeholder="Search by bill no, customer name or phone...">
+    </div>
+    <button type="submit" class="btn btn-grad px-4"><i class="fas fa-search me-2"></i>Search</button>
+    {% if search %}<a href="{{ url_for('billing_history') }}" class="btn px-3" style="background:var(--bg3);border:1px solid var(--border);color:var(--text)"><i class="fas fa-times"></i></a>{% endif %}
+  </form>
+</div>
+
+<div class="table-dark-custom">
+  <table class="table mb-0">
+    <thead><tr>
+      <th>Bill No</th><th>Date & Time</th><th>Customer</th><th>Cashier</th>
+      <th>Subtotal</th><th>GST</th><th>Total</th><th>Payment</th><th>Action</th>
+    </tr></thead>
+    <tbody>
+    {% for bill in bills %}
+    <tr>
+      <td><span style="color:var(--accent);font-weight:700;font-family:monospace">{{ bill.bill_number }}</span></td>
+      <td style="font-size:0.78rem;color:var(--text2)">{{ bill.created_at }}</td>
+      <td>
+        {% if bill.customer_name %}
+          <span style="font-weight:600">{{ bill.customer_name }}</span>
+        {% else %}
+          <span style="color:var(--text2);font-style:italic">Walk-in</span>
+        {% endif %}
+      </td>
+      <td style="font-size:0.82rem">{{ bill.cashier_name }}</td>
+      <td>₹{{ "%.2f"|format(bill.subtotal) }}</td>
+      <td style="color:var(--text2);font-size:0.82rem">₹{{ "%.2f"|format(bill.tax_amount) }}</td>
+      <td style="font-weight:800;color:var(--accent2)">₹{{ "%.2f"|format(bill.total_amount) }}</td>
+      <td>
+        <span class="badge-status {{ 'badge-completed' if bill.payment_method=='cash' else 'badge-admin' }}">
+          <i class="fas fa-{{ 'money-bill' if bill.payment_method=='cash' else 'credit-card' if bill.payment_method=='card' else 'qrcode' }} me-1"></i>{{ bill.payment_method }}
+        </span>
+      </td>
+      <td>
+        <a href="{{ url_for('invoice', bill_id=bill.id) }}" class="btn btn-sm" style="background:var(--bg3);border:1px solid var(--border);color:var(--text);border-radius:8px;font-size:0.75rem">
+          <i class="fas fa-receipt me-1"></i>Invoice
+        </a>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="9" class="text-center" style="padding:40px;color:var(--text2)">
+      <i class="fas fa-receipt" style="font-size:2rem;display:block;margin-bottom:8px;opacity:0.3"></i>
+      No bills found
+    </td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+
+<!-- Pagination -->
+{% if total_pages > 1 %}
+<div class="d-flex justify-content-center gap-2 mt-4">
+  {% if page > 1 %}
+  <a href="{{ url_for('billing_history', page=page-1, search=search) }}" class="btn px-3" style="background:var(--bg3);border:1px solid var(--border);color:var(--text)"><i class="fas fa-chevron-left"></i></a>
+  {% endif %}
+  {% for p in range(1, total_pages+1) %}
+  <a href="{{ url_for('billing_history', page=p, search=search) }}"
+     class="btn px-3" style="background:{{ 'var(--accent)' if p==page else 'var(--bg3)' }};border:1px solid {{ 'var(--accent)' if p==page else 'var(--border)' }};color:{{ '#fff' if p==page else 'var(--text)' }}">{{ p }}</a>
+  {% endfor %}
+  {% if page < total_pages %}
+  <a href="{{ url_for('billing_history', page=page+1, search=search) }}" class="btn px-3" style="background:var(--bg3);border:1px solid var(--border);color:var(--text)"><i class="fas fa-chevron-right"></i></a>
+  {% endif %}
+</div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,228 @@
+{% extends "base.html" %}
+{% block auth_content %}
+<!-- Animated Background -->
+<div class="auth-bg">
+  <div class="orb orb1"></div>
+  <div class="orb orb2"></div>
+  <div class="orb orb3"></div>
+  <canvas id="particles"></canvas>
+</div>
+
+<div class="auth-page" style="position:relative;z-index:2">
+  <!-- Splash Screen -->
+  <div id="splashScreen" style="position:fixed;inset:0;background:var(--bg);display:flex;align-items:center;justify-content:center;z-index:9999;flex-direction:column;gap:16px">
+    <div style="width:80px;height:80px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:24px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;color:#fff;animation:pulse 1s ease infinite">
+      <i class="fas fa-shopping-cart"></i>
+    </div>
+    <div style="font-size:1.8rem;font-weight:800">SuperMart<span style="color:var(--accent2)">Pro</span></div>
+    <div style="font-size:0.85rem;color:var(--text2)">Initializing System...</div>
+    <div style="width:200px;height:4px;background:var(--bg3);border-radius:4px;overflow:hidden;margin-top:8px">
+      <div id="splashBar" style="height:100%;width:0%;background:linear-gradient(90deg,var(--accent),var(--accent2));border-radius:4px;transition:width 0.05s linear"></div>
+    </div>
+  </div>
+
+  <!-- Login Card -->
+  <div class="auth-card glass-card" id="loginCard" style="display:none">
+    <div class="auth-logo">
+      <div class="logo-circle glow-pulse"><i class="fas fa-shopping-cart"></i></div>
+      <h1 style="font-size:1.6rem">SuperMart <span style="color:var(--accent2)">Pro</span></h1>
+      <p style="font-size:0.8rem;color:var(--text2)">Professional Supermarket Billing System v2.0</p>
+    </div>
+
+    <!-- STEP 1: Credentials -->
+    <div id="step1">
+      <form onsubmit="handleLogin(event)">
+        <div class="mb-3">
+          <label class="form-label-dark">Username</label>
+          <div style="position:relative">
+            <i class="fas fa-user" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:0.85rem"></i>
+            <input type="text" id="username" class="form-control-dark" style="padding-left:38px" placeholder="Enter username" required>
+          </div>
+        </div>
+        <div class="mb-4">
+          <label class="form-label-dark">Password</label>
+          <div style="position:relative">
+            <i class="fas fa-lock" style="position:absolute;left:14px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:0.85rem"></i>
+            <input type="password" id="password" class="form-control-dark" style="padding-left:38px;padding-right:42px" placeholder="Enter password" required>
+            <i class="fas fa-eye" id="eyeToggle" style="position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--text2);cursor:pointer" onclick="togglePass()"></i>
+          </div>
+        </div>
+        <button type="submit" id="loginBtn" class="btn btn-grad w-100 py-2 mb-3">
+          <i class="fas fa-shield-alt me-2"></i>Verify with OTP
+        </button>
+      </form>
+
+      <!-- Quick Demo -->
+      <div style="padding:12px;background:var(--bg3);border-radius:10px;border:1px solid var(--border)">
+        <div style="font-size:0.7rem;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:0.05em;margin-bottom:8px">
+          <i class="fas fa-bolt me-1" style="color:var(--warning)"></i>Quick Demo Access
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px">
+          <button onclick="fillCreds('admin','admin123')" class="btn btn-sm" style="background:rgba(108,99,255,0.1);border:1px solid var(--accent);color:var(--accent);border-radius:8px;font-size:0.72rem">
+            <i class="fas fa-user-shield me-1"></i>Admin
+          </button>
+          <button onclick="fillCreds('cashier1','cash123')" class="btn btn-sm" style="background:rgba(0,212,170,0.1);border:1px solid var(--accent2);color:var(--accent2);border-radius:8px;font-size:0.72rem">
+            <i class="fas fa-cash-register me-1"></i>Cashier
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- STEP 2: OTP Verification -->
+    <div id="step2" style="display:none">
+      <div style="text-align:center;margin-bottom:20px">
+        <div style="width:60px;height:60px;background:rgba(0,212,170,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px;font-size:1.6rem;color:var(--accent2);animation:pulse 2s ease infinite">
+          <i class="fas fa-mobile-alt"></i>
+        </div>
+        <div style="font-weight:700;font-size:1rem">OTP Verification</div>
+        <div style="font-size:0.78rem;color:var(--text2);margin-top:4px">Enter the 6-digit code below</div>
+        <div id="otpDisplay" style="margin-top:10px;padding:10px 16px;background:rgba(0,212,170,0.1);border:1px solid var(--accent2);border-radius:10px;font-size:0.8rem;color:var(--accent2);line-height:1.5">
+          Generating OTP...
+        </div>
+      </div>
+      <div class="d-flex justify-content-center gap-2 mb-4">
+        {% for i in range(6) %}
+        <input type="text" maxlength="1" class="otp-box" id="otp{{ i }}"
+          oninput="otpInput(this,{{ i }})" onkeydown="otpKey(event,{{ i }})" inputmode="numeric">
+        {% endfor %}
+      </div>
+      <button class="btn btn-teal w-100 py-2 mb-2" onclick="verifyOTP()">
+        <i class="fas fa-check-circle me-2"></i>Verify & Login
+      </button>
+      <div class="d-flex gap-2 mt-1">
+        <button onclick="resendOTP()" class="btn flex-1" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-size:0.78rem;border-radius:8px">
+          <i class="fas fa-redo me-1"></i>Resend <span id="resendTimer"></span>
+        </button>
+        <button onclick="backToLogin()" class="btn flex-1" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-size:0.78rem;border-radius:8px">
+          <i class="fas fa-arrow-left me-1"></i>Back
+        </button>
+      </div>
+    </div>
+
+    {% with messages = get_flashed_messages(with_categories=true) %}
+    {% if messages %}{% for cat,msg in messages %}
+    <div class="alert alert-{{ 'danger' if cat=='danger' else 'success' }} mt-3 py-2" style="font-size:0.82rem">
+      <i class="fas fa-{{ 'exclamation-circle' if cat=='danger' else 'check-circle' }} me-1"></i>{{ msg }}
+    </div>
+    {% endfor %}{% endif %}{% endwith %}
+
+    <div class="text-center mt-3" style="font-size:0.78rem;color:var(--text2)">
+      No account? <a href="{{ url_for('register') }}" style="color:var(--accent);font-weight:600">Register here</a>
+    </div>
+  </div>
+</div>
+
+<style>
+.auth-bg { position:fixed;inset:0;overflow:hidden;z-index:0; }
+.orb { position:absolute;border-radius:50%;filter:blur(80px);animation:orbFloat 8s ease-in-out infinite; }
+.orb1 { width:400px;height:400px;background:rgba(108,99,255,0.22);top:-100px;left:-100px;animation-delay:0s; }
+.orb2 { width:350px;height:350px;background:rgba(0,212,170,0.16);bottom:-80px;right:-80px;animation-delay:-3s; }
+.orb3 { width:280px;height:280px;background:rgba(255,107,107,0.1);top:50%;left:50%;transform:translate(-50%,-50%);animation-delay:-6s; }
+@keyframes orbFloat { 0%,100%{transform:translateY(0) scale(1)} 50%{transform:translateY(-30px) scale(1.05)} }
+.orb3 { animation-name:orbFloat3; }
+@keyframes orbFloat3 { 0%,100%{transform:translate(-50%,-50%) scale(1)} 50%{transform:translate(-50%,-60%) scale(1.08)} }
+.glass-card { background:rgba(26,34,54,0.88)!important;backdrop-filter:blur(24px);-webkit-backdrop-filter:blur(24px);border:1px solid rgba(108,99,255,0.25)!important;box-shadow:0 24px 64px rgba(0,0,0,0.5),inset 0 1px 0 rgba(255,255,255,0.05)!important; }
+.glow-pulse { animation:gPulse 2s ease-in-out infinite; }
+@keyframes gPulse { 0%,100%{box-shadow:0 0 20px rgba(108,99,255,0.4)} 50%{box-shadow:0 0 40px rgba(108,99,255,0.8),0 0 60px rgba(0,212,170,0.3)} }
+.otp-box { width:44px;height:52px;text-align:center;font-size:1.4rem;font-weight:800;background:var(--bg3);border:2px solid var(--border);border-radius:10px;color:var(--text);transition:all 0.2s;outline:none; }
+.otp-box:focus { border-color:var(--accent);background:rgba(108,99,255,0.1);box-shadow:0 0 0 3px rgba(108,99,255,0.2); }
+</style>
+
+<script>
+// ── Splash ─────────────────────────────────────────────────────────────────
+let prog=0;
+const si=setInterval(()=>{
+  prog+=2; document.getElementById('splashBar').style.width=prog+'%';
+  if(prog>=100){ clearInterval(si);
+    setTimeout(()=>{
+      const s=document.getElementById('splashScreen');
+      s.style.transition='opacity 0.5s'; s.style.opacity='0';
+      setTimeout(()=>{ s.style.display='none'; document.getElementById('loginCard').style.display='block'; },500);
+    },300);
+  }
+},20);
+
+// ── Particles ──────────────────────────────────────────────────────────────
+const cv=document.getElementById('particles'), cx=cv.getContext('2d');
+cv.width=window.innerWidth; cv.height=window.innerHeight;
+const pts=Array.from({length:55},()=>({x:Math.random()*cv.width,y:Math.random()*cv.height,vx:(Math.random()-.5)*.4,vy:(Math.random()-.5)*.4,r:Math.random()*2+1}));
+(function draw(){ cx.clearRect(0,0,cv.width,cv.height);
+  pts.forEach(p=>{ p.x+=p.vx; p.y+=p.vy; if(p.x<0||p.x>cv.width)p.vx*=-1; if(p.y<0||p.y>cv.height)p.vy*=-1; cx.beginPath(); cx.arc(p.x,p.y,p.r,0,Math.PI*2); cx.fillStyle='rgba(108,99,255,0.35)'; cx.fill(); });
+  pts.forEach((a,i)=>pts.slice(i+1).forEach(b=>{ const d=Math.hypot(a.x-b.x,a.y-b.y); if(d<110){cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.strokeStyle=`rgba(108,99,255,${.12*(1-d/110)})`;cx.stroke();} }));
+  requestAnimationFrame(draw);
+})();
+window.addEventListener('resize',()=>{ cv.width=window.innerWidth; cv.height=window.innerHeight; });
+
+// ── OTP Logic (backend-driven) ─────────────────────────────────────────────
+let _user='', _pass='', _resendTimer;
+
+function handleLogin(e){
+  e.preventDefault();
+  _user=document.getElementById('username').value;
+  _pass=document.getElementById('password').value;
+  const btn=document.getElementById('loginBtn');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Sending OTP...';
+  fetch('/api/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({phone:'',purpose:'login',username:_user})})
+    .then(r=>r.json()).then(d=>{
+      btn.disabled=false; btn.innerHTML='<i class="fas fa-shield-alt me-2"></i>Verify with OTP';
+      if(d.success){
+        document.getElementById('otpDisplay').innerHTML = d.demo
+          ? `<i class="fas fa-key me-2"></i>Demo OTP: <strong style="font-size:1.15rem;letter-spacing:0.15em">${d.otp}</strong><br><span style="font-size:0.66rem;opacity:0.7">Set EMAIL_USER & EMAIL_PASSWORD in app.py for real email</span>`
+          : `<i class="fas fa-envelope me-2"></i>${d.message}`;
+        document.getElementById('step1').style.display='none';
+        document.getElementById('step2').style.display='block';
+        document.getElementById('otp0').focus();
+        startTimer();
+      } else { alert('Server error'); }
+    }).catch(()=>{ btn.disabled=false; btn.innerHTML='<i class="fas fa-shield-alt me-2"></i>Verify with OTP'; alert('Cannot connect. Is Flask running?'); });
+}
+
+function otpInput(el,idx){
+  if(el.value&&idx<5) document.getElementById('otp'+(idx+1)).focus();
+  if(idx===5&&el.value) setTimeout(verifyOTP,300);
+}
+function otpKey(e,idx){
+  if(e.key==='Backspace'&&!document.getElementById('otp'+idx).value&&idx>0)
+    document.getElementById('otp'+(idx-1)).focus();
+}
+
+function verifyOTP(){
+  const otp=Array.from({length:6},(_,i)=>document.getElementById('otp'+i).value).join('');
+  fetch('/api/otp/verify',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({otp,purpose:'login'})})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){
+        const f=document.createElement('form'); f.method='POST'; f.action='{{ url_for("login") }}';
+        [['username',_user],['password',_pass]].forEach(([n,v])=>{ const i=document.createElement('input'); i.type='hidden'; i.name=n; i.value=v; f.appendChild(i); });
+        document.body.appendChild(f); f.submit();
+      } else {
+        document.querySelectorAll('.otp-box').forEach(b=>{b.style.borderColor='var(--danger)';b.value='';});
+        setTimeout(()=>document.querySelectorAll('.otp-box').forEach(b=>b.style.borderColor=''),1200);
+        document.getElementById('otp0').focus();
+        const disp=document.getElementById('otpDisplay'), prev=disp.innerHTML;
+        disp.innerHTML=`<span style="color:var(--danger)"><i class="fas fa-times-circle me-1"></i>${d.message}</span>`;
+        setTimeout(()=>disp.innerHTML=prev,2500);
+      }
+    });
+}
+
+function startTimer(){ let s=30; const sp=document.getElementById('resendTimer'); clearInterval(_resendTimer); _resendTimer=setInterval(()=>{ s--; sp.textContent=`(${s}s)`; if(s<=0){clearInterval(_resendTimer);sp.textContent='';} },1000); }
+
+function resendOTP(){
+  fetch('/api/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:'',purpose:'login',username:_user})})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){
+        document.getElementById('otpDisplay').innerHTML=d.demo
+          ?`<i class="fas fa-key me-2"></i>New OTP: <strong style="letter-spacing:0.12em">${d.otp}</strong>`
+          :`<i class="fas fa-envelope me-2"></i>${d.message}`;
+        document.querySelectorAll('.otp-box').forEach(b=>{b.value='';b.style.borderColor='';});
+        document.getElementById('otp0').focus(); startTimer();
+      }
+    });
+}
+function backToLogin(){ clearInterval(_resendTimer); document.getElementById('step2').style.display='none'; document.getElementById('step1').style.display='block'; }
+function togglePass(){ const p=document.getElementById('password'),e=document.getElementById('eyeToggle'); p.type=p.type==='password'?'text':'password'; e.classList.toggle('fa-eye'); e.classList.toggle('fa-eye-slash'); }
+function fillCreds(u,p){ document.getElementById('username').value=u; document.getElementById('password').value=p; }
+</script>
+{% endblock %}

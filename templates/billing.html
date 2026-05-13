@@ -1,0 +1,415 @@
+{% extends "base.html" %}
+{% block title %}POS Billing{% endblock %}
+{% block breadcrumb %}POS Billing Terminal{% endblock %}
+{% block content %}
+
+<!-- Pending Customer Orders Banner -->
+<div id="pendingOrdersBar" style="background:rgba(108,99,255,0.08);border:1px solid rgba(108,99,255,0.2);border-radius:12px;padding:12px 16px;margin-bottom:14px;display:none">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+    <div style="font-weight:700;font-size:0.85rem"><i class="fas fa-clock me-2" style="color:var(--accent)"></i>Pending Customer Orders <span id="pendingCount" class="ms-1" style="background:var(--accent);color:#fff;border-radius:20px;padding:1px 8px;font-size:0.7rem">0</span></div>
+    <button onclick="loadPendingOrders()" style="background:none;border:none;color:var(--text2);cursor:pointer;font-size:0.78rem"><i class="fas fa-sync-alt me-1"></i>Refresh</button>
+  </div>
+  <div id="pendingOrdersList" style="display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin"></div>
+</div>
+
+<div class="pos-layout">
+  <!-- LEFT: Product Browser -->
+  <div class="pos-left">
+    <div class="pos-search-bar">
+      <div style="flex:1;min-width:200px;position:relative">
+        <i class="fas fa-barcode" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--accent);font-size:1rem"></i>
+        <input type="text" id="barcodeInput" class="scanner-input" style="padding-left:40px" placeholder="Scan barcode or search product..." autofocus>
+      </div>
+      <select id="catFilter" class="form-control-dark" style="width:160px" onchange="filterProducts()">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.name }}">{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+      <!-- Voice Search -->
+      <button id="voiceBtn" onclick="startVoice()" class="btn px-3" title="Voice Search" style="background:rgba(108,99,255,0.1);border:1px solid var(--accent);color:var(--accent);border-radius:10px">
+        <i class="fas fa-microphone"></i>
+      </button>
+    </div>
+    <div class="pos-products">
+      <div class="pos-product-grid" id="productGrid">
+        {% for p in products %}
+        <div class="pos-product-item" data-name="{{ p.name|lower }}" data-cat="{{ p.category_name or '' }}"
+             onclick="addToCart({{ p.id }},'{{ p.name|replace("'","\\'")|replace('"','\\"') }}',{{ p.price }},{{ p.stock }})">
+          <div class="p-cat-badge">{{ p.category_name or 'General' }}</div>
+          <div class="p-name">{{ p.name }}</div>
+          <div class="p-price">&#8377;{{ p.price }}</div>
+          <div class="p-stock {{ 'out' if p.stock==0 else 'low' if p.stock<10 else '' }}">
+            {% if p.stock==0 %}<i class="fas fa-times-circle"></i> Out
+            {% elif p.stock<10 %}<i class="fas fa-exclamation-triangle"></i> {{ p.stock }} left
+            {% else %}<i class="fas fa-check-circle" style="color:var(--success)"></i> In Stock
+            {% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% if not products %}<div class="cart-empty"><i class="fas fa-boxes"></i><div>No products</div></div>{% endif %}
+    </div>
+  </div>
+
+  <!-- RIGHT: Cart -->
+  <div class="pos-right">
+    <div class="cart-header">
+      <i class="fas fa-shopping-basket" style="color:var(--accent2)"></i> Current Bill
+      <span id="cartCount" class="badge ms-auto" style="background:var(--accent);border-radius:20px;font-size:0.7rem">0 items</span>
+    </div>
+    <div style="padding:10px;border-bottom:1px solid var(--border)">
+      <div style="position:relative">
+        <i class="fas fa-user" style="position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:0.8rem"></i>
+        <input type="text" id="customerPhone" class="form-control-dark" style="padding-left:30px;font-size:0.82rem" placeholder="Customer phone (optional)" maxlength="10">
+      </div>
+      <div id="customerInfo" style="display:none;margin-top:8px;padding:8px 10px;background:rgba(0,212,170,0.1);border-radius:8px;border:1px solid rgba(0,212,170,0.3)">
+        <div style="font-size:0.78rem;font-weight:600;color:var(--accent2)"><i class="fas fa-user-check me-1"></i><span id="custName"></span></div>
+        <div style="font-size:0.7rem;color:var(--text2)">Points: <span id="custPoints" style="color:var(--warning);font-weight:600"></span></div>
+      </div>
+    </div>
+    <div class="cart-items" id="cartItems"></div>
+    <!-- Empty state (sibling, not child - so innerHTML won't destroy it) -->
+    <div class="cart-empty" id="cartEmpty">
+      <i class="fas fa-shopping-cart"></i>
+      <div style="font-size:0.85rem;margin-top:8px">Cart is empty</div>
+      <div style="font-size:0.75rem;color:var(--text2);margin-top:4px">Click products to add</div>
+    </div>
+    <div class="cart-footer">
+      <div style="display:flex;gap:6px;margin-bottom:10px">
+        <input type="text" id="discountCode" class="form-control-dark" style="font-size:0.78rem" placeholder="Coupon (e.g. EXPO20)">
+        <button class="btn btn-sm px-3" style="background:rgba(108,99,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:8px;white-space:nowrap;font-size:0.78rem" onclick="applyDiscount()">Apply</button>
+      </div>
+      <div id="discountInfo" style="display:none;font-size:0.75rem;color:var(--success);margin-bottom:8px;padding:6px 10px;background:rgba(0,212,170,0.08);border-radius:6px"></div>
+      <div class="cart-summary-row"><span>Subtotal</span><span id="subtotal">&#8377;0.00</span></div>
+      <div class="cart-summary-row" id="discRow" style="display:none;color:var(--success)"><span>Discount</span><span id="discAmount">-&#8377;0.00</span></div>
+      <div class="cart-summary-row"><span>GST (18%)</span><span id="taxAmount">&#8377;0.00</span></div>
+      <div class="cart-summary-row total"><span>TOTAL</span><span id="totalAmount">&#8377;0.00</span></div>
+      <div class="d-flex gap-2 mt-2 mb-3">
+        {% for method, icon in [('cash','money-bill-wave'),('card','credit-card'),('upi','qrcode'),('wallet','wallet')] %}
+        <button class="pay-btn" data-method="{{ method }}" onclick="selectPayment('{{ method }}')"
+          style="flex:1;background:var(--bg3);border:2px solid {{ 'var(--accent)' if method=='cash' else 'var(--border)' }};color:{{ 'var(--accent)' if method=='cash' else 'var(--text2)' }};border-radius:10px;font-size:0.68rem;cursor:pointer;padding:8px 4px;transition:all 0.2s;font-weight:600">
+          <i class="fas fa-{{ icon }}" style="display:block;font-size:1rem;margin-bottom:3px"></i>{{ method.title() }}
+        </button>
+        {% endfor %}
+      </div>
+      <button class="btn btn-teal w-100 py-2" onclick="initiatePayment()" id="checkoutBtn" disabled>
+        <i class="fas fa-check-circle me-2"></i>Process Payment
+      </button>
+      <button class="btn w-100 mt-2" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-size:0.8rem;border-radius:8px;padding:8px" onclick="clearCart()">
+        <i class="fas fa-trash-alt me-1"></i>Clear Cart
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- OTP Modal (for card/UPI payment) -->
+<div class="modal fade" id="otpModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered modal-sm">
+    <div class="modal-content" style="background:var(--card);border:1px solid var(--border);border-radius:16px">
+      <div class="modal-body p-4 text-center">
+        <div style="width:60px;height:60px;background:rgba(108,99,255,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 14px;font-size:1.5rem;color:var(--accent)">
+          <i class="fas fa-mobile-alt"></i>
+        </div>
+        <h6 style="font-weight:700;margin-bottom:4px">Payment OTP</h6>
+        <p style="font-size:0.78rem;color:var(--text2);margin-bottom:12px">Enter OTP sent to customer's phone</p>
+        <div id="payOtpDisplay" style="padding:10px;background:rgba(0,212,170,0.1);border:1px solid var(--accent2);border-radius:10px;font-size:0.8rem;color:var(--accent2);margin-bottom:16px"></div>
+        <div class="d-flex justify-content-center gap-2 mb-3">
+          {% for i in range(6) %}
+          <input type="text" maxlength="1" class="otp-box" id="payOtp{{ i }}" oninput="payOtpInput(this,{{ i }})" onkeydown="payOtpKey(event,{{ i }})">
+          {% endfor %}
+        </div>
+        <button class="btn btn-teal w-100 mb-2" onclick="verifyPayOTP()"><i class="fas fa-check me-2"></i>Confirm Payment</button>
+        <button class="btn w-100" style="background:var(--bg3);border:1px solid var(--border);color:var(--text2);font-size:0.8rem;border-radius:8px" data-bs-dismiss="modal">Cancel</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- QR Payment Modal (for UPI) -->
+<div class="modal fade" id="qrModal" tabindex="-1" data-bs-backdrop="static">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background:var(--card);border:1px solid var(--border);border-radius:16px">
+      <div class="modal-body p-4 text-center">
+        <h5 style="font-weight:800;margin-bottom:4px">UPI Payment</h5>
+        <p style="font-size:0.82rem;color:var(--text2);margin-bottom:16px">Scan QR or use UPI ID to pay</p>
+        <!-- Animated QR Display -->
+        <div style="width:200px;height:200px;margin:0 auto 16px;padding:12px;background:#fff;border-radius:12px;position:relative;overflow:hidden">
+          <div id="qrGrid" style="display:grid;grid-template-columns:repeat(21,1fr);gap:1px;width:100%;height:100%"></div>
+          <div style="position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:36px;height:36px;background:var(--accent);border-radius:6px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem">
+            <i class="fas fa-shopping-cart"></i>
+          </div>
+        </div>
+        <div style="font-size:1.2rem;font-weight:800;color:var(--accent2);margin-bottom:8px" id="qrAmount"></div>
+        <div style="padding:8px 16px;background:var(--bg3);border-radius:8px;font-size:0.8rem;color:var(--text2);margin-bottom:16px">
+          <i class="fas fa-mobile-alt me-1" style="color:var(--accent)"></i>UPI ID: <strong style="color:var(--text)">supermart@upi</strong>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="btn btn-teal flex-1" onclick="closeQRandOTP()"><i class="fas fa-check me-2"></i>Payment Done</button>
+          <button class="btn flex-1" style="background:var(--bg3);border:1px solid var(--border);color:var(--text)" data-bs-dismiss="modal">Cancel</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content" style="background:var(--card);border:1px solid var(--border);border-radius:16px">
+      <div class="modal-body text-center p-5">
+        <div style="width:72px;height:72px;background:rgba(0,212,170,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:2rem;color:var(--success);animation:glowPulse 1.5s ease infinite">
+          <i class="fas fa-check-circle"></i>
+        </div>
+        <h4 style="font-weight:800">Payment Successful!</h4>
+        <p style="color:var(--text2);font-size:0.875rem" id="successMsg"></p>
+        <div style="font-size:2rem;font-weight:800;color:var(--accent2);margin:12px 0" id="successTotal"></div>
+        <div class="d-flex gap-3 justify-content-center mt-3">
+          <a href="#" id="invoiceLink" class="btn btn-grad px-4"><i class="fas fa-receipt me-2"></i>View Invoice</a>
+          <button class="btn px-4" style="background:var(--bg3);border:1px solid var(--border);color:var(--text)" onclick="newBill()"><i class="fas fa-plus me-2"></i>New Bill</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<style>
+@keyframes glowPulse { 0%,100%{box-shadow:0 0 10px rgba(0,212,170,0.3)} 50%{box-shadow:0 0 30px rgba(0,212,170,0.7)} }
+.otp-box { width:42px;height:50px;text-align:center;font-size:1.3rem;font-weight:800;background:var(--bg3);border:2px solid var(--border);border-radius:10px;color:var(--text);transition:all 0.2s;outline:none; }
+.otp-box:focus { border-color:var(--accent);background:rgba(108,99,255,0.1);box-shadow:0 0 0 3px rgba(108,99,255,0.2); }
+</style>
+
+{% endblock %}
+{% block extra_js %}
+<script>
+let cart=[], paymentMethod='cash', discountAmount=0, discountCode='', generatedPayOTP='';
+
+// Product filter
+document.getElementById('barcodeInput').addEventListener('input', function(){
+  filterProductsBySearch(this.value.toLowerCase().trim());
+});
+document.getElementById('barcodeInput').addEventListener('keydown', function(e){
+  if(e.key==='Enter'){
+    const q=this.value.trim();
+    if(/^\d{8,}$/.test(q)){
+      fetch(`/api/product/barcode/${q}`).then(r=>r.json()).then(d=>{
+        if(d.success){ addToCart(d.product.id,d.product.name,d.product.price,d.product.stock); this.value=''; }
+        else showToast('Barcode not found: '+q,'danger');
+      });
+    }
+  }
+});
+
+function filterProductsBySearch(q){
+  document.querySelectorAll('.pos-product-item').forEach(el=>{
+    el.style.display=(!q||el.dataset.name.includes(q))?'':'none';
+  });
+}
+function filterProducts(){
+  const cat=document.getElementById('catFilter').value.toLowerCase();
+  document.querySelectorAll('.pos-product-item').forEach(el=>{
+    el.style.display=(!cat||el.dataset.cat.toLowerCase()===cat)?'':'none';
+  });
+}
+
+// Voice Search
+function startVoice(){
+  if(!('webkitSpeechRecognition' in window)&&!('SpeechRecognition' in window)){showToast('Voice not supported in this browser','warning');return;}
+  const SpeechRecognition=window.SpeechRecognition||window.webkitSpeechRecognition;
+  const rec=new SpeechRecognition();
+  rec.lang='en-IN'; rec.start();
+  document.getElementById('voiceBtn').style.background='rgba(255,107,107,0.2)';
+  document.getElementById('voiceBtn').style.borderColor='var(--danger)';
+  rec.onresult=e=>{ const t=e.results[0][0].transcript; document.getElementById('barcodeInput').value=t; filterProductsBySearch(t.toLowerCase()); document.getElementById('voiceBtn').style.background=''; document.getElementById('voiceBtn').style.borderColor=''; };
+  rec.onerror=()=>{ showToast('Voice error. Try again.','danger'); document.getElementById('voiceBtn').style.background=''; };
+}
+
+// Customer lookup
+let custTimer;
+document.getElementById('customerPhone').addEventListener('input',function(){
+  clearTimeout(custTimer);
+  if(this.value.length>=10){
+    custTimer=setTimeout(()=>{
+      fetch(`/api/customer/phone/${this.value}`).then(r=>r.json()).then(d=>{
+        if(d.success){ document.getElementById('custName').textContent=d.customer.name; document.getElementById('custPoints').textContent=d.customer.loyalty_points; document.getElementById('customerInfo').style.display='block'; }
+        else document.getElementById('customerInfo').style.display='none';
+      });
+    },500);
+  } else document.getElementById('customerInfo').style.display='none';
+});
+
+// Cart operations
+function addToCart(id,name,price,stock){
+  if(stock===0){showToast('Out of stock!','danger');return;}
+  const ex=cart.find(i=>i.product_id===id);
+  if(ex){ if(ex.quantity>=stock){showToast('Max stock!','warning');return;} ex.quantity++; }
+  else cart.push({product_id:id,name,price,quantity:1,max_stock:stock});
+  renderCart(); showToast(name+' added','success');
+}
+function changeQty(id,d){ const i=cart.find(i=>i.product_id===id); if(!i)return; i.quantity+=d; if(i.quantity<=0)cart=cart.filter(x=>x.product_id!==id); else if(i.quantity>i.max_stock){i.quantity=i.max_stock;showToast('Max stock!','warning');} renderCart(); }
+function removeFromCart(id){ cart=cart.filter(i=>i.product_id!==id); renderCart(); }
+function clearCart(){ cart=[]; discountAmount=0; discountCode=''; document.getElementById('discountCode').value=''; document.getElementById('discountInfo').style.display='none'; document.getElementById('discRow').style.display='none'; renderCart(); }
+
+function renderCart(){
+  const c=document.getElementById('cartItems'), empty=document.getElementById('cartEmpty');
+  if(!cart.length){ empty.style.display='block'; c.innerHTML=''; c.appendChild(empty); updateTotals(); document.getElementById('checkoutBtn').disabled=true; return; }
+  empty.style.display='none';
+  c.innerHTML=cart.map(item=>`<div class="cart-item">
+    <div style="flex:1;min-width:0"><div class="cart-item-name">${item.name}</div><div class="cart-item-price">&#8377;${item.price} &times; ${item.quantity}</div></div>
+    <div class="cart-qty"><button class="qty-btn" onclick="changeQty(${item.product_id},-1)">-</button><span class="qty-val">${item.quantity}</span><button class="qty-btn" onclick="changeQty(${item.product_id},1)">+</button></div>
+    <div class="cart-item-total">&#8377;${(item.price*item.quantity).toFixed(2)}</div>
+    <i class="fas fa-times cart-remove" onclick="removeFromCart(${item.product_id})"></i>
+  </div>`).join('');
+  document.getElementById('checkoutBtn').disabled=false;
+  document.getElementById('cartCount').textContent=cart.reduce((s,i)=>s+i.quantity,0)+' items';
+  updateTotals();
+}
+
+function updateTotals(){
+  const sub=cart.reduce((s,i)=>s+i.price*i.quantity,0);
+  const taxable=sub-discountAmount, tax=taxable*0.18, total=taxable+tax;
+  document.getElementById('subtotal').textContent='&#8377;'+sub.toFixed(2);
+  document.getElementById('taxAmount').textContent='&#8377;'+tax.toFixed(2);
+  document.getElementById('totalAmount').textContent='&#8377;'+total.toFixed(2);
+}
+
+function applyDiscount(){
+  const code=document.getElementById('discountCode').value.trim();
+  if(!code){showToast('Enter coupon code','warning');return;}
+  const sub=cart.reduce((s,i)=>s+i.price*i.quantity,0);
+  fetch('/api/discount/validate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code,subtotal:sub})})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){ discountAmount=d.discount_amount; discountCode=code; document.getElementById('discountInfo').textContent=`Coupon applied! Saved ₹${d.discount_amount.toFixed(2)}`; document.getElementById('discountInfo').style.display='block'; document.getElementById('discAmount').textContent='-&#8377;'+d.discount_amount.toFixed(2); document.getElementById('discRow').style.display='flex'; updateTotals(); showToast('Coupon applied!','success'); }
+      else showToast(d.message,'danger');
+    });
+}
+
+function selectPayment(method){
+  paymentMethod=method;
+  document.querySelectorAll('.pay-btn').forEach(b=>{ const a=b.dataset.method===method; b.style.borderColor=a?'var(--accent)':'var(--border)'; b.style.color=a?'var(--accent)':'var(--text2)'; b.style.background=a?'rgba(108,99,255,0.1)':'var(--bg3)'; });
+}
+
+function initiatePayment(){
+  if(!cart.length){showToast('Cart is empty!','warning');return;}
+  if(paymentMethod==='upi'){ showQRPayment(); }
+  else if(paymentMethod==='card'){ showOTPPayment(); }
+  else processCheckout();
+}
+
+// QR Payment
+function showQRPayment(){
+  const sub=cart.reduce((s,i)=>s+i.price*i.quantity,0), taxable=sub-discountAmount, total=taxable+taxable*0.18;
+  document.getElementById('qrAmount').textContent='₹'+total.toFixed(2);
+  generateQR();
+  new bootstrap.Modal(document.getElementById('qrModal')).show();
+}
+function generateQR(){
+  const grid=document.getElementById('qrGrid'); grid.innerHTML='';
+  for(let i=0;i<441;i++){
+    const cell=document.createElement('div');
+    cell.style.cssText=`background:${Math.random()>0.5?'#000':'#fff'};border-radius:1px`;
+    grid.appendChild(cell);
+  }
+}
+function closeQRandOTP(){ bootstrap.Modal.getInstance(document.getElementById('qrModal')).hide(); setTimeout(()=>{ showOTPPayment(); },400); }
+
+// OTP Payment via backend API
+function showOTPPayment(){
+  const phone = document.getElementById('customerPhone').value.trim();
+  const btn = document.getElementById('checkoutBtn');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Sending OTP...';
+  fetch('/api/otp/send',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({phone:phone||'',purpose:'payment'})})
+    .then(r=>r.json()).then(d=>{
+      btn.disabled=false; btn.innerHTML='<i class="fas fa-check-circle me-2"></i>Process Payment';
+      if(d.success){
+        const disp=document.getElementById('payOtpDisplay');
+        if(d.demo){
+          disp.innerHTML=`<i class="fas fa-key me-2"></i>Demo OTP: <strong style="font-size:1.1rem;letter-spacing:0.15em">${d.otp}</strong> <span style="font-size:0.7rem;opacity:0.7">(add Fast2SMS key for real SMS)</span>`;
+        } else {
+          disp.innerHTML=`<i class="fas fa-sms me-2"></i>${d.message}`;
+        }
+        document.querySelectorAll('#otpModal .otp-box').forEach(b=>{b.value='';b.style.borderColor=''});
+        new bootstrap.Modal(document.getElementById('otpModal')).show();
+        setTimeout(()=>document.getElementById('payOtp0').focus(),400);
+      } else showToast(d.message,'danger');
+    }).catch(()=>{ btn.disabled=false; btn.innerHTML='<i class="fas fa-check-circle me-2"></i>Process Payment'; showToast('OTP service error','danger'); });
+}
+function payOtpInput(el,idx){ if(el.value&&idx<5) document.getElementById('payOtp'+(idx+1)).focus(); if(idx===5&&el.value) setTimeout(verifyPayOTP,300); }
+function payOtpKey(e,idx){ if(e.key==='Backspace'&&!document.getElementById('payOtp'+idx).value&&idx>0) document.getElementById('payOtp'+(idx-1)).focus(); }
+function verifyPayOTP(){
+  const entered=Array.from({length:6},(_,i)=>document.getElementById('payOtp'+i).value).join('');
+  fetch('/api/otp/verify',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({otp:entered,purpose:'payment'})})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){ bootstrap.Modal.getInstance(document.getElementById('otpModal')).hide(); setTimeout(processCheckout,400); }
+      else{ document.querySelectorAll('#otpModal .otp-box').forEach(b=>{b.style.borderColor='var(--danger)';b.value=''}); setTimeout(()=>document.querySelectorAll('#otpModal .otp-box').forEach(b=>b.style.borderColor=''),1000); showToast(d.message,'danger'); document.getElementById('payOtp0').focus(); }
+    });
+}
+
+function processCheckout(){
+  document.getElementById('checkoutBtn').disabled=true;
+  document.getElementById('checkoutBtn').innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Processing...';
+  const payload={cart,payment_method:paymentMethod,customer_phone:document.getElementById('customerPhone').value.trim(),discount_code:discountCode};
+  fetch('/billing/checkout',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){ document.getElementById('successMsg').textContent='Bill No: '+d.bill_number; document.getElementById('successTotal').textContent='₹'+d.total.toFixed(2); document.getElementById('invoiceLink').href='/invoice/'+d.bill_id; new bootstrap.Modal(document.getElementById('successModal')).show(); clearCart(); }
+      else showToast(d.message,'danger');
+      document.getElementById('checkoutBtn').disabled=false;
+      document.getElementById('checkoutBtn').innerHTML='<i class="fas fa-check-circle me-2"></i>Process Payment';
+    });
+}
+function newBill(){ bootstrap.Modal.getInstance(document.getElementById('successModal')).hide(); }
+
+function showToast(msg,type){
+  const colors={success:'var(--success)',danger:'var(--danger)',warning:'var(--warning)',info:'var(--info)'};
+  const t=document.createElement('div');
+  t.style.cssText=`position:fixed;bottom:20px;right:20px;padding:10px 18px;background:var(--card);border:1px solid ${colors[type]||colors.info};color:var(--text);border-radius:10px;z-index:9999;font-size:0.82rem;box-shadow:var(--shadow)`;
+  t.innerHTML=`<i class="fas fa-${type==='success'?'check':'info'}-circle me-2"></i>${msg}`;
+  document.body.appendChild(t); setTimeout(()=>t.remove(),2500);
+}
+
+// ── Pending Customer Orders ─────────────────────────────────────────────────
+let currentOrderId = null;
+
+function loadPendingOrders(){
+  fetch('/api/pending-orders').then(r=>r.json()).then(orders=>{
+    const bar=document.getElementById('pendingOrdersBar');
+    const list=document.getElementById('pendingOrdersList');
+    const count=document.getElementById('pendingCount');
+    if(!orders.length){ bar.style.display='none'; return; }
+    bar.style.display='block';
+    count.textContent=orders.length;
+    list.innerHTML=orders.map(o=>`
+      <div style="min-width:220px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 14px;cursor:pointer;transition:all 0.2s;border-color:rgba(108,99,255,0.2)"
+        onmouseover="this.style.borderColor='var(--accent)'" onmouseout="this.style.borderColor='rgba(108,99,255,0.2)'"
+        onclick="loadOrderToCart(${o.id})">
+        <div style="font-weight:700;font-size:0.8rem;color:var(--accent)">ORD-${String(o.id).padStart(4,'0')}</div>
+        <div style="font-size:0.82rem;font-weight:600;margin:2px 0">${o.customer_name}</div>
+        <div style="font-size:0.72rem;color:var(--text2)">${o.item_count} item(s) &bull; <span style="color:var(--accent2);font-weight:600">&#8377;${parseFloat(o.order_total).toFixed(2)}</span></div>
+        <button class="btn btn-sm mt-2 w-100" style="background:rgba(108,99,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:6px;font-size:0.72rem;padding:4px 0">
+          <i class="fas fa-arrow-right me-1"></i>Load to POS
+        </button>
+      </div>`).join('');
+  }).catch(()=>{});
+}
+
+function loadOrderToCart(orderId){
+  fetch(`/api/load-order/${orderId}`).then(r=>r.json()).then(d=>{
+    if(d.success){
+      currentOrderId=orderId;
+      cart=d.cart;
+      renderCart();
+      if(d.customer_name && d.customer_name!=='Walk-in'){
+        document.getElementById('custName').textContent=d.customer_name;
+        document.getElementById('customerInfo').style.display='block';
+      }
+      showToast(`Order ${d.order_number} loaded! (${d.customer_name})`,'success');
+      loadPendingOrders(); // refresh panel
+    } else showToast(d.message,'danger');
+  });
+}
+
+// Auto-refresh pending orders every 30s
+loadPendingOrders();
+setInterval(loadPendingOrders, 30000);
+</script>
+{% endblock %}

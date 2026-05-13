@@ -1,0 +1,121 @@
+{% extends "base.html" %}
+{% block title %}Products{% endblock %}
+{% block breadcrumb %}Products{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div>
+    <h1 class="page-title">Products</h1>
+    <p class="page-subtitle">Manage your product inventory</p>
+  </div>
+  <a href="{{ url_for('add_product') }}" class="btn btn-grad px-4 py-2">
+    <i class="fas fa-plus me-2"></i>Add Product
+  </a>
+</div>
+
+<!-- Filters -->
+<div class="card-sm mb-4">
+  <form method="GET" class="d-flex gap-3 flex-wrap align-items-end">
+    <div style="flex:1;min-width:200px">
+      <label class="form-label-dark">Search</label>
+      <div style="position:relative">
+        <i class="fas fa-search" style="position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:0.85rem"></i>
+        <input type="text" name="search" value="{{ search }}" class="form-control-dark" style="padding-left:36px" placeholder="Name or barcode...">
+      </div>
+    </div>
+    <div style="min-width:160px">
+      <label class="form-label-dark">Category</label>
+      <select name="category" class="form-control-dark">
+        <option value="">All Categories</option>
+        {% for cat in categories %}
+        <option value="{{ cat.id }}" {{ 'selected' if selected_category|string == cat.id|string }}>{{ cat.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div style="min-width:140px">
+      <label class="form-label-dark">Sort By</label>
+      <select name="sort" class="form-control-dark">
+        <option value="name" {{ 'selected' if sort=='name' }}>Name A-Z</option>
+        <option value="price_asc" {{ 'selected' if sort=='price_asc' }}>Price Low-High</option>
+        <option value="price_desc" {{ 'selected' if sort=='price_desc' }}>Price High-Low</option>
+        <option value="stock" {{ 'selected' if sort=='stock' }}>Stock Low-High</option>
+      </select>
+    </div>
+    <div class="d-flex gap-2">
+      <button type="submit" class="btn btn-grad px-4"><i class="fas fa-filter me-2"></i>Filter</button>
+      <a href="{{ url_for('products') }}" class="btn px-3" style="background:var(--bg3);border:1px solid var(--border);color:var(--text)"><i class="fas fa-redo"></i></a>
+    </div>
+  </form>
+</div>
+
+<!-- Results count -->
+<div class="mb-3" style="font-size:0.82rem;color:var(--text2)">
+  <i class="fas fa-boxes me-1"></i>Showing <strong style="color:var(--text)">{{ products|length }}</strong> products
+</div>
+
+<!-- Product Grid -->
+{% if products %}
+<div class="product-grid">
+  {% for p in products %}
+  <div class="product-card animate-fadeup">
+    <div class="product-img">
+      {% if p.image %}
+        <img src="{{ url_for('static', filename='uploads/' + p.image) }}" alt="{{ p.name }}">
+      {% else %}
+        <i class="fas fa-box" style="font-size:2.5rem;color:var(--text2);opacity:0.4"></i>
+      {% endif %}
+      {% if p.stock == 0 %}
+        <div style="position:absolute;top:8px;right:8px;background:var(--danger);color:#fff;font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:20px">OUT</div>
+      {% elif p.stock <= p.min_stock %}
+        <div style="position:absolute;top:8px;right:8px;background:var(--warning);color:#000;font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:20px">LOW</div>
+      {% endif %}
+    </div>
+    <div class="product-body">
+      <div class="product-cat"><i class="fas fa-tag me-1"></i>{{ p.category_name or 'Uncategorized' }}</div>
+      <div class="product-name" title="{{ p.name }}">{{ p.name }}</div>
+      {% if p.barcode %}
+      <div style="font-size:0.68rem;color:var(--text2);font-family:monospace;margin-top:2px"><i class="fas fa-barcode me-1"></i>{{ p.barcode }}</div>
+      {% endif %}
+      <div class="product-price">₹{{ p.price }}</div>
+      <div class="product-stock {{ 'out' if p.stock==0 else 'low' if p.stock<=p.min_stock else '' }}">
+        {% if p.stock == 0 %}<i class="fas fa-times-circle me-1"></i>Out of Stock
+        {% elif p.stock <= p.min_stock %}<i class="fas fa-exclamation-triangle me-1"></i>{{ p.stock }} {{ p.unit }} (Low!)
+        {% else %}<i class="fas fa-check-circle me-1" style="color:var(--success)"></i>{{ p.stock }} {{ p.unit }}
+        {% endif %}
+      </div>
+      {% if p.expiry_date %}
+      <div style="font-size:0.68rem;color:var(--warning);margin-top:3px"><i class="fas fa-clock me-1"></i>Exp: {{ p.expiry_date }}</div>
+      {% endif %}
+      <div class="d-flex gap-2 mt-3">
+        <a href="{{ url_for('edit_product', pid=p.id) }}" class="btn btn-sm flex-1" style="background:rgba(108,99,255,0.1);border:1px solid var(--accent);color:var(--accent);border-radius:8px;font-size:0.75rem">
+          <i class="fas fa-edit me-1"></i>Edit
+        </a>
+        {% if session.role == 'admin' %}
+        <button onclick="deleteProduct({{ p.id }}, this)" class="btn-danger-soft btn btn-sm px-2" title="Delete">
+          <i class="fas fa-trash"></i>
+        </button>
+        {% endif %}
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+{% else %}
+<div class="card-sm text-center py-5">
+  <i class="fas fa-box-open" style="font-size:3rem;color:var(--text2);opacity:0.3"></i>
+  <div style="margin-top:12px;color:var(--text2)">No products found</div>
+  <a href="{{ url_for('add_product') }}" class="btn btn-grad mt-3 px-4"><i class="fas fa-plus me-2"></i>Add First Product</a>
+</div>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function deleteProduct(id, btn){
+  if(!confirm('Delete this product?')) return;
+  fetch(`/products/delete/${id}`, {method:'POST'}).then(r=>r.json()).then(d=>{
+    if(d.success) btn.closest('.product-card').style.animation='fadeOut 0.3s ease forwards';
+    setTimeout(()=>btn.closest('.product-card').remove(), 300);
+  });
+}
+</script>
+{% endblock %}

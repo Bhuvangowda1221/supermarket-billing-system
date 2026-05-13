@@ -1,0 +1,78 @@
+{% extends "base.html" %}
+{% block title %}Stock Management{% endblock %}
+{% block breadcrumb %}Stock Management{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2">
+  <div><h1 class="page-title">Stock Management</h1><p class="page-subtitle">Monitor and update inventory levels</p></div>
+  <a href="{{ url_for('add_product') }}" class="btn btn-grad px-4"><i class="fas fa-plus me-2"></i>Add Product</a>
+</div>
+
+<!-- Stats -->
+<div class="row g-3 mb-4">
+  <div class="col-sm-6 col-lg-3">
+    <div class="stat-card teal"><div class="stat-icon teal"><i class="fas fa-boxes"></i></div>
+      <div><div class="stat-label">Total Products</div><div class="stat-value">{{ stats.total_products }}</div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="stat-card yellow"><div class="stat-icon yellow"><i class="fas fa-exclamation-triangle"></i></div>
+      <div><div class="stat-label">Low Stock</div><div class="stat-value">{{ stats.low_stock }}</div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="stat-card red"><div class="stat-icon red"><i class="fas fa-times-circle"></i></div>
+      <div><div class="stat-label">Out of Stock</div><div class="stat-value">{{ stats.out_of_stock }}</div></div></div>
+  </div>
+  <div class="col-sm-6 col-lg-3">
+    <div class="stat-card purple"><div class="stat-icon purple"><i class="fas fa-clock"></i></div>
+      <div><div class="stat-label">Expiring Soon</div><div class="stat-value">{{ stats.expiring_soon }}</div></div></div>
+  </div>
+</div>
+
+<!-- Table -->
+<div class="table-dark-custom">
+  <table class="table mb-0">
+    <thead><tr>
+      <th>Product</th><th>Category</th><th>Barcode</th>
+      <th>Stock</th><th>Min Stock</th><th>Status</th><th>Expiry</th><th>Update Stock</th>
+    </tr></thead>
+    <tbody>
+    {% for p in products %}
+    <tr>
+      <td>
+        <div style="font-weight:600;font-size:0.85rem">{{ p.name }}</div>
+        <div style="font-size:0.7rem;color:var(--text2)">{{ p.supplier_name or '—' }}</div>
+      </td>
+      <td style="font-size:0.8rem">{{ p.category_name or '—' }}</td>
+      <td style="font-family:monospace;font-size:0.72rem;color:var(--text2)">{{ p.barcode or '—' }}</td>
+      <td>
+        <span style="font-size:1.1rem;font-weight:800;color:{{ 'var(--danger)' if p.stock==0 else 'var(--warning)' if p.stock<=p.min_stock else 'var(--success)' }}">
+          {{ p.stock }}
+        </span>
+        <span style="font-size:0.7rem;color:var(--text2)"> {{ p.unit }}</span>
+      </td>
+      <td style="font-size:0.82rem;color:var(--text2)">{{ p.min_stock }}</td>
+      <td>
+        <span class="stock-badge {{ 'stock-out' if p.stock==0 else 'stock-low' if p.stock<=p.min_stock else 'stock-ok' }}">
+          {{ 'Out of Stock' if p.stock==0 else 'Low Stock' if p.stock<=p.min_stock else 'In Stock' }}
+        </span>
+      </td>
+      <td style="font-size:0.78rem">
+        {% if p.expiry_date %}
+          <span style="color:{{ 'var(--danger)' if p.expiry_date < '2026-06-13' else 'var(--warning)' if p.expiry_date < '2026-07-13' else 'var(--text2)' }}">
+            <i class="fas fa-calendar me-1"></i>{{ p.expiry_date }}
+          </span>
+        {% else %}<span style="color:var(--text2)">—</span>{% endif %}
+      </td>
+      <td>
+        <form method="POST" action="{{ url_for('update_stock', pid=p.id) }}" class="d-flex gap-2" style="min-width:140px">
+          <input type="number" name="quantity" class="form-control-dark" style="width:70px;padding:6px 10px;font-size:0.82rem" placeholder="+qty" min="1">
+          <button type="submit" class="btn btn-sm btn-teal px-3"><i class="fas fa-plus"></i></button>
+        </form>
+      </td>
+    </tr>
+    {% else %}
+    <tr><td colspan="8" class="text-center" style="padding:40px;color:var(--text2)">No products found</td></tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

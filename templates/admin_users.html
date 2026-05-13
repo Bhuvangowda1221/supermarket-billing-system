@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% block title %}User Management{% endblock %}
+{% block breadcrumb %}Admin / Users{% endblock %}
+{% block content %}
+<div class="page-header d-flex justify-content-between align-items-center">
+  <div><h1 class="page-title">User Management</h1><p class="page-subtitle">Manage admin and cashier accounts</p></div>
+  <a href="{{ url_for('register') }}" class="btn btn-grad px-4"><i class="fas fa-user-plus me-2"></i>Add User</a>
+</div>
+<div class="table-dark-custom">
+  <table class="table mb-0">
+    <thead><tr>
+      <th>#</th><th>Full Name</th><th>Username</th><th>Role</th><th>Email</th><th>Phone</th><th>Status</th><th>Joined</th><th>Action</th>
+    </tr></thead>
+    <tbody>
+    {% for u in users %}
+    <tr>
+      <td style="color:var(--text2)">{{ loop.index }}</td>
+      <td><div style="font-weight:600">{{ u.full_name }}</div></td>
+      <td style="font-family:monospace;color:var(--accent)">@{{ u.username }}</td>
+      <td><span class="badge-status badge-{{ u.role }}">{{ u.role|upper }}</span></td>
+      <td style="font-size:0.8rem;color:var(--text2)">{{ u.email or '—' }}</td>
+      <td style="font-size:0.8rem;color:var(--text2)">{{ u.phone or '—' }}</td>
+      <td>
+        <span class="badge-status {{ 'badge-completed' if u.is_active else 'badge-pending' }}" style="{{ '' if u.is_active else 'background:rgba(255,107,107,0.1);color:var(--danger)' }}">
+          {{ 'Active' if u.is_active else 'Inactive' }}
+        </span>
+      </td>
+      <td style="font-size:0.78rem;color:var(--text2)">{{ u.created_at[:10] }}</td>
+      <td>
+        {% if u.id != session.user_id %}
+        <button onclick="toggleUser({{ u.id }}, this)" class="btn btn-sm px-3"
+          style="background:{{ 'rgba(255,107,107,0.1)' if u.is_active else 'rgba(0,212,170,0.1)' }};border:1px solid {{ 'var(--danger)' if u.is_active else 'var(--success)' }};color:{{ 'var(--danger)' if u.is_active else 'var(--success)' }};border-radius:8px;font-size:0.75rem">
+          <i class="fas fa-{{ 'ban' if u.is_active else 'check' }} me-1"></i>{{ 'Disable' if u.is_active else 'Enable' }}
+        </button>
+        {% else %}
+        <span style="font-size:0.75rem;color:var(--text2);font-style:italic">Current User</span>
+        {% endif %}
+      </td>
+    </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+function toggleUser(id, btn){
+  fetch(`/admin/users/toggle/${id}`, {method:'POST'}).then(r=>r.json()).then(d=>{
+    location.reload();
+  });
+}
+</script>
+{% endblock %}

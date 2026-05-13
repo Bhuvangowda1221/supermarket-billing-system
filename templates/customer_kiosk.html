@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>SuperMart — Customer Kiosk</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg:#0f1629;--bg2:#1a2236;--bg3:#232f45;--card:#1e2a42;
+  --accent:#6c63ff;--accent2:#00d4aa;--warning:#ffd166;--danger:#ff6b6b;--success:#00d4aa;
+  --text:#e8eaf6;--text2:#8892b0;--border:rgba(255,255,255,0.08);
+  --shadow:0 8px 32px rgba(0,0,0,0.3);
+}
+*{margin:0;padding:0;box-sizing:border-box;font-family:'Inter',sans-serif;}
+body{background:var(--bg);color:var(--text);min-height:100vh;}
+
+/* Header */
+.kiosk-header{background:var(--bg2);border-bottom:1px solid var(--border);padding:14px 24px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:100}
+.kiosk-logo{display:flex;align-items:center;gap:10px;font-weight:800;font-size:1.2rem}
+.kiosk-logo-icon{width:40px;height:40px;background:linear-gradient(135deg,var(--accent),var(--accent2));border-radius:10px;display:flex;align-items:center;justify-content:center;color:#fff;font-size:1rem}
+.cart-badge-wrap{position:relative;cursor:pointer}
+.cart-badge{position:absolute;top:-6px;right:-6px;background:var(--danger);color:#fff;font-size:0.65rem;font-weight:800;width:18px;height:18px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+
+/* Layout */
+.kiosk-layout{display:grid;grid-template-columns:1fr 340px;min-height:calc(100vh - 65px)}
+.kiosk-main{padding:20px;overflow-y:auto}
+.kiosk-sidebar{background:var(--bg2);border-left:1px solid var(--border);display:flex;flex-direction:column;height:calc(100vh - 65px);position:sticky;top:65px}
+
+/* Categories */
+.cat-scroll{display:flex;gap:8px;overflow-x:auto;padding-bottom:12px;margin-bottom:16px;scrollbar-width:none}
+.cat-scroll::-webkit-scrollbar{display:none}
+.cat-pill{padding:6px 16px;border-radius:20px;border:1px solid var(--border);background:var(--bg3);color:var(--text2);cursor:pointer;font-size:0.78rem;font-weight:600;white-space:nowrap;transition:all 0.2s}
+.cat-pill.active,.cat-pill:hover{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Product grid */
+.search-bar{position:relative;margin-bottom:16px}
+.search-bar input{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:10px;padding:10px 12px 10px 38px;color:var(--text);font-size:0.85rem;outline:none}
+.search-bar input:focus{border-color:var(--accent)}
+.search-bar i{position:absolute;left:12px;top:50%;transform:translateY(-50%);color:var(--text2);font-size:0.85rem}
+.product-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:12px}
+.product-card{background:var(--card);border:1px solid var(--border);border-radius:14px;padding:14px;cursor:pointer;transition:all 0.2s;position:relative;overflow:hidden}
+.product-card:hover{border-color:var(--accent);transform:translateY(-2px);box-shadow:0 8px 24px rgba(108,99,255,0.2)}
+.product-card.added{border-color:var(--accent2);background:rgba(0,212,170,0.05)}
+.product-card .p-cat{font-size:0.65rem;color:var(--accent2);font-weight:600;text-transform:uppercase;margin-bottom:6px}
+.product-card .p-name{font-size:0.85rem;font-weight:700;margin-bottom:6px;line-height:1.3}
+.product-card .p-price{font-size:1rem;font-weight:800;color:var(--accent)}
+.product-card .p-unit{font-size:0.7rem;color:var(--text2)}
+.product-card .add-btn{margin-top:10px;width:100%;background:rgba(108,99,255,0.1);border:1px solid var(--accent);color:var(--accent);border-radius:8px;padding:6px;font-size:0.75rem;font-weight:600;cursor:pointer;transition:all 0.2s}
+.product-card .add-btn:hover{background:var(--accent);color:#fff}
+.product-card .add-btn.in-cart{background:rgba(0,212,170,0.1);border-color:var(--accent2);color:var(--accent2)}
+.qty-indicator{position:absolute;top:8px;right:8px;background:var(--accent2);color:#fff;width:22px;height:22px;border-radius:50%;display:none;align-items:center;justify-content:center;font-size:0.7rem;font-weight:800}
+
+/* Cart sidebar */
+.cart-header-k{padding:16px;border-bottom:1px solid var(--border);font-weight:700;display:flex;align-items:center;justify-content:space-between}
+.cart-items-k{flex:1;overflow-y:auto;padding:12px}
+.cart-item-k{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--border)}
+.cart-item-k:last-child{border-bottom:none}
+.cart-item-info{flex:1;min-width:0}
+.cart-item-name-k{font-size:0.8rem;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cart-item-price-k{font-size:0.72rem;color:var(--text2)}
+.qty-ctrl{display:flex;align-items:center;gap:4px}
+.qty-btn-k{width:24px;height:24px;border-radius:6px;background:var(--bg3);border:1px solid var(--border);color:var(--text);cursor:pointer;font-size:0.85rem;display:flex;align-items:center;justify-content:center;transition:all 0.15s}
+.qty-btn-k:hover{border-color:var(--accent);color:var(--accent)}
+.qty-num{width:28px;text-align:center;font-size:0.82rem;font-weight:700}
+.item-total-k{font-size:0.8rem;font-weight:700;color:var(--accent2);min-width:50px;text-align:right}
+.cart-empty-k{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:center;color:var(--text2);gap:8px;font-size:0.85rem}
+.cart-footer-k{padding:16px;border-top:1px solid var(--border)}
+.total-row{display:flex;justify-content:space-between;margin-bottom:6px;font-size:0.82rem;color:var(--text2)}
+.total-row.grand{font-size:1rem;font-weight:800;color:var(--text)}
+.btn-place-order{width:100%;padding:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-size:0.9rem;font-weight:700;cursor:pointer;transition:all 0.2s;margin-top:8px}
+.btn-place-order:hover{opacity:0.9;transform:translateY(-1px)}
+.btn-place-order:disabled{opacity:0.5;cursor:not-allowed;transform:none}
+
+/* Order submitted modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,0.7);z-index:500;display:none;align-items:center;justify-content:center}
+.overlay.show{display:flex}
+.modal-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:32px;text-align:center;max-width:380px;width:90%;animation:popIn 0.3s ease}
+@keyframes popIn{from{transform:scale(0.8);opacity:0}to{transform:scale(1);opacity:1}}
+
+/* Customer info overlay */
+.info-overlay{position:fixed;inset:0;background:rgba(0,0,0,0.6);z-index:400;display:none;align-items:center;justify-content:center}
+.info-overlay.show{display:flex}
+.info-box{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:28px;width:90%;max-width:380px}
+.form-group{margin-bottom:14px}
+.form-group label{display:block;font-size:0.78rem;color:var(--text2);margin-bottom:6px;font-weight:600}
+.form-group input,.form-group textarea{width:100%;background:var(--bg3);border:1px solid var(--border);border-radius:8px;padding:10px 12px;color:var(--text);font-size:0.85rem;outline:none}
+.form-group input:focus,.form-group textarea:focus{border-color:var(--accent)}
+
+@media(max-width:768px){.kiosk-layout{grid-template-columns:1fr}.kiosk-sidebar{position:fixed;bottom:0;left:0;right:0;height:55vh;border-left:none;border-top:1px solid var(--border);z-index:200}}
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="kiosk-header">
+  <div class="kiosk-logo">
+    <div class="kiosk-logo-icon"><i class="fas fa-shopping-cart"></i></div>
+    SuperMart<span style="color:var(--accent2)">Pro</span>
+    <span style="font-size:0.7rem;color:var(--text2);font-weight:400;margin-left:8px">Customer Kiosk</span>
+  </div>
+  <div style="display:flex;align-items:center;gap:16px">
+    <a href="/login" style="font-size:0.78rem;color:var(--text2);text-decoration:none"><i class="fas fa-sign-in-alt me-1"></i>Staff Login</a>
+    <div class="cart-badge-wrap" onclick="scrollToCart()">
+      <button style="background:rgba(108,99,255,0.15);border:1px solid var(--accent);color:var(--accent);border-radius:10px;padding:8px 14px;cursor:pointer;font-size:0.82rem;font-weight:600">
+        <i class="fas fa-shopping-basket me-1"></i>My Cart
+      </button>
+      <span class="cart-badge" id="headerCartCount" style="display:none">0</span>
+    </div>
+  </div>
+</header>
+
+<!-- Main Layout -->
+<div class="kiosk-layout">
+  <!-- Product Browser -->
+  <main class="kiosk-main">
+    <div style="margin-bottom:16px">
+      <h2 style="font-size:1.2rem;font-weight:800">Browse Products</h2>
+      <p style="font-size:0.78rem;color:var(--text2)">Add items to cart, then submit to cashier</p>
+    </div>
+
+    <!-- Search -->
+    <div class="search-bar">
+      <i class="fas fa-search"></i>
+      <input type="text" id="searchInput" placeholder="Search products..." oninput="filterProducts()">
+    </div>
+
+    <!-- Categories -->
+    <div class="cat-scroll">
+      <div class="cat-pill active" onclick="filterCat('',this)">All Products</div>
+      {% for cat in categories %}
+      <div class="cat-pill" onclick="filterCat('{{ cat.name }}',this)">
+        <i class="fas {{ cat.icon }} me-1"></i>{{ cat.name }}
+      </div>
+      {% endfor %}
+    </div>
+
+    <!-- Products -->
+    <div class="product-grid" id="productGrid">
+      {% for p in products %}
+      <div class="product-card" id="pcard-{{ p.id }}" data-name="{{ p.name|lower }}" data-cat="{{ p.category_name or '' }}">
+        <div class="qty-indicator" id="qind-{{ p.id }}">0</div>
+        <div class="p-cat">{{ p.category_name or 'General' }}</div>
+        <div class="p-name">{{ p.name }}</div>
+        <div class="p-price">&#8377;{{ p.price }}<span class="p-unit"> / {{ p.unit }}</span></div>
+        <div style="font-size:0.7rem;color:{% if p.stock < 10 %}var(--warning){% else %}var(--text2){% endif %};margin-top:4px">
+          <i class="fas fa-{% if p.stock < 10 %}exclamation-triangle{% else %}check-circle{% endif %} me-1"></i>
+          {% if p.stock < 10 %}Only {{ p.stock }} left{% else %}In Stock{% endif %}
+        </div>
+        <button class="add-btn" id="abtn-{{ p.id }}" onclick="addItem({{ p.id }},'{{ p.name|replace("'","\\'") }}',{{ p.price }},'{{ p.unit }}')">
+          <i class="fas fa-plus me-1"></i>Add to Cart
+        </button>
+      </div>
+      {% endfor %}
+    </div>
+    <div id="noResults" style="display:none;text-align:center;padding:40px;color:var(--text2)">
+      <i class="fas fa-search" style="font-size:2rem;display:block;margin-bottom:8px;opacity:0.3"></i>No products found
+    </div>
+  </main>
+
+  <!-- Cart Sidebar -->
+  <aside class="kiosk-sidebar" id="cartSidebar">
+    <div class="cart-header-k">
+      <span><i class="fas fa-shopping-cart me-2" style="color:var(--accent2)"></i>Your Cart</span>
+      <span id="cartCountBadge" style="background:var(--accent);color:#fff;padding:2px 10px;border-radius:20px;font-size:0.72rem">0 items</span>
+    </div>
+    <div id="cartEmptyState" class="cart-empty-k">
+      <i class="fas fa-shopping-basket" style="font-size:2.5rem;opacity:0.2"></i>
+      <div>Your cart is empty</div>
+      <div style="font-size:0.72rem">Click on products to add them</div>
+    </div>
+    <div class="cart-items-k" id="cartItemsList" style="display:none"></div>
+    <div class="cart-footer-k" id="cartFooter" style="display:none">
+      <div class="total-row"><span>Subtotal</span><span id="subtotalK">&#8377;0.00</span></div>
+      <div class="total-row"><span>GST (18%)</span><span id="taxK">&#8377;0.00</span></div>
+      <div class="total-row grand" style="border-top:1px solid var(--border);padding-top:8px;margin-top:4px">
+        <span>Total</span><span id="totalK" style="color:var(--accent2)">&#8377;0.00</span>
+      </div>
+      <button class="btn-place-order" onclick="openOrderForm()" id="placeOrderBtn">
+        <i class="fas fa-check-circle me-2"></i>Submit Order to Cashier
+      </button>
+      <button onclick="clearCart()" style="width:100%;margin-top:6px;padding:8px;background:none;border:1px solid var(--border);border-radius:8px;color:var(--text2);cursor:pointer;font-size:0.75rem">
+        <i class="fas fa-trash-alt me-1"></i>Clear Cart
+      </button>
+    </div>
+  </aside>
+</div>
+
+<!-- Customer Info Form -->
+<div class="info-overlay" id="infoOverlay">
+  <div class="info-box">
+    <h5 style="font-weight:800;margin-bottom:4px"><i class="fas fa-user me-2" style="color:var(--accent)"></i>Your Details</h5>
+    <p style="font-size:0.78rem;color:var(--text2);margin-bottom:16px">Optional — helps cashier find your order</p>
+    <div class="form-group">
+      <label>Your Name</label>
+      <input type="text" id="custName" placeholder="e.g. Rahul Sharma">
+    </div>
+    <div class="form-group">
+      <label>Mobile Number (for loyalty points)</label>
+      <input type="tel" id="custPhone" maxlength="10" placeholder="10-digit number">
+    </div>
+    <div class="form-group">
+      <label>Special Note for Cashier</label>
+      <textarea id="custNote" rows="2" placeholder="e.g. Need gift wrapping"></textarea>
+    </div>
+    <div style="display:flex;gap:8px">
+      <button onclick="submitOrder()" id="submitBtn"
+        style="flex:1;padding:12px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-weight:700;cursor:pointer;font-size:0.88rem">
+        <i class="fas fa-paper-plane me-2"></i>Submit Order
+      </button>
+      <button onclick="closeInfoForm()"
+        style="padding:12px 16px;background:var(--bg3);border:1px solid var(--border);border-radius:10px;color:var(--text2);cursor:pointer">
+        Cancel
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- Order Success Modal -->
+<div class="overlay" id="successOverlay">
+  <div class="modal-box">
+    <div style="width:72px;height:72px;background:rgba(0,212,170,0.15);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 16px;font-size:2rem;color:var(--success)">
+      <i class="fas fa-check-circle"></i>
+    </div>
+    <h4 style="font-weight:800;margin-bottom:8px">Order Submitted!</h4>
+    <div id="orderNum" style="font-size:1.5rem;font-weight:800;color:var(--accent2);margin:12px 0"></div>
+    <p style="font-size:0.85rem;color:var(--text2);margin-bottom:20px">Please proceed to the cashier counter. Show this order number.</p>
+    <button onclick="document.getElementById('successOverlay').classList.remove('show');location.reload()"
+      style="padding:12px 28px;background:linear-gradient(135deg,var(--accent),var(--accent2));border:none;border-radius:10px;color:#fff;font-weight:700;cursor:pointer">
+      <i class="fas fa-redo me-2"></i>Shop More
+    </button>
+  </div>
+</div>
+
+<script>
+let kioskCart = {{ kiosk_cart | tojson }};
+
+function renderCart(){
+  const empty=document.getElementById('cartEmptyState');
+  const list=document.getElementById('cartItemsList');
+  const footer=document.getElementById('cartFooter');
+  const badge=document.getElementById('cartCountBadge');
+  const hbadge=document.getElementById('headerCartCount');
+  const totalItems=kioskCart.reduce((s,i)=>s+i.quantity,0);
+  badge.textContent=totalItems+' item'+(totalItems!==1?'s':'');
+  if(totalItems>0){ hbadge.style.display='flex'; hbadge.textContent=totalItems; }
+  else { hbadge.style.display='none'; }
+  if(!kioskCart.length){ empty.style.display='flex'; list.style.display='none'; footer.style.display='none'; return; }
+  empty.style.display='none'; list.style.display='block'; footer.style.display='block';
+  const sub=kioskCart.reduce((s,i)=>s+i.price*i.quantity,0);
+  const tax=sub*0.18, total=sub+tax;
+  document.getElementById('subtotalK').textContent='&#8377;'+sub.toFixed(2);
+  document.getElementById('taxK').textContent='&#8377;'+tax.toFixed(2);
+  document.getElementById('totalK').textContent='&#8377;'+total.toFixed(2);
+  list.innerHTML=kioskCart.map(item=>`
+    <div class="cart-item-k">
+      <div class="cart-item-info"><div class="cart-item-name-k">${item.name}</div><div class="cart-item-price-k">&#8377;${item.price} / ${item.unit}</div></div>
+      <div class="qty-ctrl">
+        <button class="qty-btn-k" onclick="updateQty(${item.product_id},${item.quantity-1})">-</button>
+        <span class="qty-num">${item.quantity}</span>
+        <button class="qty-btn-k" onclick="updateQty(${item.product_id},${item.quantity+1})">+</button>
+      </div>
+      <div class="item-total-k">&#8377;${(item.price*item.quantity).toFixed(2)}</div>
+    </div>`).join('');
+  // Update product card indicators
+  document.querySelectorAll('.qty-indicator').forEach(el=>el.style.display='none');
+  document.querySelectorAll('.add-btn').forEach(b=>{b.classList.remove('in-cart');b.innerHTML='<i class="fas fa-plus me-1"></i>Add to Cart';});
+  kioskCart.forEach(item=>{
+    const ind=document.getElementById('qind-'+item.product_id);
+    const btn=document.getElementById('abtn-'+item.product_id);
+    if(ind){ind.textContent=item.quantity;ind.style.display='flex';}
+    if(btn){btn.classList.add('in-cart');btn.innerHTML=`<i class="fas fa-check me-1"></i>Added (${item.quantity})`;}
+  });
+}
+
+function addItem(pid, name, price, unit){
+  fetch('/kiosk/cart/add',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({product_id:pid,quantity:1})})
+    .then(r=>r.json()).then(d=>{
+      if(d.success){ kioskCart=d.cart; renderCart(); }
+      else alert(d.message);
+    });
+}
+
+function updateQty(pid, qty){
+  fetch('/kiosk/cart/update',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({product_id:pid,quantity:qty})})
+    .then(r=>r.json()).then(d=>{ kioskCart=d.cart; renderCart(); });
+}
+
+function clearCart(){
+  fetch('/kiosk/cart/clear',{method:'POST'}).then(()=>{ kioskCart=[]; renderCart(); });
+}
+
+function filterProducts(){
+  const q=document.getElementById('searchInput').value.toLowerCase();
+  let visible=0;
+  document.querySelectorAll('.product-card').forEach(el=>{
+    const show=!q||el.dataset.name.includes(q);
+    el.style.display=show?'':'none';
+    if(show)visible++;
+  });
+  document.getElementById('noResults').style.display=visible?'none':'block';
+}
+
+function filterCat(cat,el){
+  document.querySelectorAll('.cat-pill').forEach(p=>p.classList.remove('active'));
+  el.classList.add('active');
+  document.querySelectorAll('.product-card').forEach(card=>{
+    card.style.display=(!cat||card.dataset.cat===cat)?'':'none';
+  });
+  document.getElementById('noResults').style.display='none';
+}
+
+function openOrderForm(){ document.getElementById('infoOverlay').classList.add('show'); }
+function closeInfoForm(){ document.getElementById('infoOverlay').classList.remove('show'); }
+
+function submitOrder(){
+  const btn=document.getElementById('submitBtn');
+  btn.disabled=true; btn.innerHTML='<i class="fas fa-spinner fa-spin me-2"></i>Submitting...';
+  fetch('/kiosk/order/submit',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({
+      customer_name:document.getElementById('custName').value||'Walk-in',
+      phone:document.getElementById('custPhone').value,
+      note:document.getElementById('custNote').value
+    })}).then(r=>r.json()).then(d=>{
+      btn.disabled=false; btn.innerHTML='<i class="fas fa-paper-plane me-2"></i>Submit Order';
+      if(d.success){
+        closeInfoForm();
+        document.getElementById('orderNum').textContent=d.order_number;
+        document.getElementById('successOverlay').classList.add('show');
+        kioskCart=[]; renderCart();
+      } else alert(d.message);
+    });
+}
+
+function scrollToCart(){ document.getElementById('cartSidebar').scrollIntoView({behavior:'smooth'}); }
+
+// Init
+renderCart();
+</script>
+</body>
+</html>
